@@ -1,5 +1,5 @@
 {
- "updated": "plan z wm.pollub.pl, pobrany 2026-10-11",
+ "updated": "plan z wm.pollub.pl, pobrany 2026-10-18",
  "zajecia": [
   {
    "d": 1,
@@ -7,7 +7,7 @@
    "t": "laboratorium",
    "s": "08:15",
    "k": "10:00",
-   "r": "M331",
+   "r": "R202",
    "w": "dr inż. Kamil Anasiewicz",
    "tyg": "A"
   },
@@ -17,7 +17,7 @@
    "t": "projekt",
    "s": "08:15",
    "k": "10:00",
-   "r": "M331",
+   "r": "R202",
    "w": "dr inż. Kamil Anasiewicz",
    "tyg": "B"
   },
