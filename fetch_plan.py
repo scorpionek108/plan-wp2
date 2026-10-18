@@ -26,6 +26,10 @@ HEADERS = {  # niektóre serwery blokują domyślny „python-requests”
     "Accept": "text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8",
     "Accept-Language": "pl-PL,pl;q=0.9,en;q=0.5",
 }
+class Unavailable(Exception):
+    """Strona wydziału nie odpowiada lub blokuje zapytanie – to nie błąd planu, tylko brak dostępu."""
+
+
 DATA = pathlib.Path(__file__).parent / "data"
 DATA.mkdir(exist_ok=True)
 
@@ -44,7 +48,7 @@ def get(url, tries=3):
         print(f"  próba {i + 1}/{tries} nieudana: {last}")
         if i < tries - 1:
             time.sleep(5 * (i + 1))
-    sys.exit(f"Nie udało się pobrać {url[:80]} ({last})")
+    raise Unavailable(f"Nie udało się pobrać {url[:80]} ({last})")
 
 
 def find_pdf_url() -> str:
@@ -52,7 +56,7 @@ def find_pdf_url() -> str:
     print(f"Strona wydziału: HTTP {r.status_code}, {len(r.text)} znaków, adres końcowy: {r.url}")
     if r.status_code != 200:
         print("Początek odpowiedzi:", r.text[:300].replace("\n", " "))
-        sys.exit(f"Strona wydziału zwróciła HTTP {r.status_code} (blokada lub awaria po stronie serwera?)")
+        raise Unavailable(f"Strona wydziału zwróciła HTTP {r.status_code} (blokada lub awaria po stronie serwera?)")
     soup = BeautifulSoup(r.text, "html.parser")
     hrefs = [a["href"] for a in soup.find_all("a", href=True)]
     urls = [urljoin(r.url, h) for h in hrefs if PATTERN.search(h)]
@@ -73,13 +77,13 @@ def find_pdf_url() -> str:
     return urls[0]
 
 
-def main() -> int:
+def _run() -> int:
     url = find_pdf_url()
     print("Wybrany plik:", url.rsplit("/", 1)[-1])
     r = get(url)
     if r.status_code != 200 or not r.content.startswith(b"%PDF"):
         print("Typ odpowiedzi:", r.headers.get("Content-Type"), "| początek:", r.content[:120])
-        sys.exit(f"Pobranie PDF-a nie powiodło się (HTTP {r.status_code}, to nie jest plik PDF)")
+        raise Unavailable(f"Pobranie PDF-a nie powiodło się (HTTP {r.status_code}, to nie jest plik PDF)")
     pdf = r.content
     digest = hashlib.sha256(pdf).hexdigest()
     hash_file = DATA / "plan.sha256"
@@ -92,6 +96,16 @@ def main() -> int:
     parse_plan.main(DATA / "plan.pdf", DATA / "plan.json")  # przy błędzie hash się nie zapisze
     hash_file.write_text(digest)
     return 0
+
+
+def main() -> int:
+    try:
+        return _run()
+    except Unavailable as e:
+        # Żółte ostrzeżenie w Actions zamiast czerwonego błędu; stary plan zostaje bez zmian.
+        print(f"::warning title=Strona wydziału niedostępna::{e}")
+        print("Plan zostaje bez zmian. Nowy PDF możesz wgrać ręcznie do folderu wgraj-pdf/.")
+        return 0
 
 
 if __name__ == "__main__":
